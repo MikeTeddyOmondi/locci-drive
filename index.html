@@ -1580,6 +1580,7 @@
           try {
             const res = await fetch("http://localhost:3489/get-files");
             const files = await res.json();
+            fileManager.clear();
             Object.values(files)
               .flat()
               .forEach((obj) => fileManager.addFile(obj));
@@ -1775,6 +1776,10 @@
         cacheDOM() {
           this.filesContainer = document.getElementById("files-container");
           this.gridView = document.getElementById("grid-view");
+        },
+        clear() {
+          this.files = [];
+          this.filesContainer.innerHTML = "";
         },
         addFile(file) {
           this.files.push(file);
