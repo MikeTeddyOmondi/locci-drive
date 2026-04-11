@@ -1,2 +1,14 @@
-**/*.env
-node_modules/
+# Environment
+.env
+.env.*
+!.env.example
+
+# SvelteKit / Vite
+app/node_modules
+app/.svelte-kit
+app/build
+app/vite.config.ts.timestamp-*
+
+# OS
+.DS_Store
+Thumbs.db

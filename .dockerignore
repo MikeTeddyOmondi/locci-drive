@@ -1,7 +1,6 @@
-.git/
-Dockerfile
-*.Dockerfile
-compose.yaml
-README.md
-LICENSE
-**/*.env
+app/node_modules
+app/.svelte-kit
+app/build
+.git
+.env
+.env.*
