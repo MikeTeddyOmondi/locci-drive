@@ -10,6 +10,12 @@ Function, and a Locci Storage bucket.
 - **The file list** is a KV index kept up to date by a Locci Storage trigger:
   every object created or deleted in the bucket (from the app, the CLI, or any
   S3 client) is POSTed, signed, to the API's `/events/storage`.
+- **Accounts**: email and password, stored in KV (PBKDF2-SHA256). Signing in
+  sets a JWT in an `HttpOnly; Secure; SameSite=Lax` cookie, and every file
+  route requires it. Each user's objects live under `u/<userId>/` in the
+  bucket, a prefix the API adds itself, so users only ever see their own files.
+- **One origin**: the web app calls the API at `/api`, proxied by Vite in dev
+  and by nginx in the image, so the session cookie is first-party.
 
 ```
 web/   SvelteKit app (static build)
@@ -34,34 +40,41 @@ cp api/.locci-functions.env.example api/.locci-functions.env
 
 ```sh
 pnpm dev:api   # http://localhost:3489
-pnpm dev:web   # http://localhost:5173
+pnpm dev:web   # http://localhost:5173, /api proxied to the local API
 ```
 
 A local API cannot receive trigger deliveries, so new uploads only show in the
 list once the API is deployed (or sign test events with the dev
-`TRIGGER_SECRET`).
+`TRIGGER_SECRET`). To run the web app against the deployed API instead:
+
+```sh
+API_URL=https://functions.locci.cloud/invoke/<project-id>/locci-drive-api pnpm dev:web
+```
 
 ## Deploy the API
 
 ```sh
 cd api
-locci-functions env set AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... TRIGGER_SECRET=...
-pnpm run deploy
+locci-functions env set AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... TRIGGER_SECRET=... \
+  JWT_SECRET=$(openssl rand -hex 32)
+pnpm run deploy   # builds the WASM, then deploys it
 locci-storage buckets triggers create <bucket-id> drive-index \
   https://functions.locci.cloud/invoke/<project-id>/locci-drive-api/events/storage
 ```
 
 The trigger prints its signing secret once: set it as `TRIGGER_SECRET`.
 
-## Build the web app
+## Serve the web app
 
 ```sh
-VITE_API_URL=https://functions.locci.cloud/invoke/<project-id>/locci-drive-api pnpm --filter web build
-# or: docker build --build-arg VITE_API_URL=... .
+docker build -t locci-drive-web .
+docker run -p 5173:5173 \
+  -e API_URL=https://functions.locci.cloud/invoke/<project-id>/locci-drive-api locci-drive-web
 ```
 
-Add the deployed web origin to both the bucket (`locci-storage buckets cors`,
-which replaces the list) and the API (`ALLOWED_ORIGINS`).
+Serve it over HTTPS (the session cookie is `Secure`; browsers allow that on
+`localhost` only), and add its origin to the bucket's CORS origins
+(`locci-storage buckets cors`, which replaces the list) so browsers can upload.
 
 ## License
 

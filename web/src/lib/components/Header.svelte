@@ -1,11 +1,25 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { currentUser, signOut } from '$lib/api.js';
 	import SettingsDialog from './SettingsDialog.svelte';
 
 	let { onToggleSidebar }: { onToggleSidebar: () => void } = $props();
 
 	let settingsOpen = $state(false);
+	let email = $state('');
+
+	onMount(async () => {
+		email = (await currentUser()) ?? '';
+	});
+
+	async function handleSignOut() {
+		await signOut();
+		await goto('/');
+	}
 </script>
 
 <header
@@ -40,15 +54,26 @@
 		</svg>
 	</Button>
 
-	<!-- User Avatar -->
-	<Button variant="ghost" size="icon" onclick={() => (settingsOpen = true)} aria-label="Account">
-		<div
-			class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white"
-			style="background: hsl(var(--primary));"
-		>
-			U
-		</div>
-	</Button>
+	<!-- Account -->
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger>
+			{#snippet child({ props })}
+				<Button variant="ghost" size="icon" aria-label="Account" {...props}>
+					<div
+						class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white"
+						style="background: hsl(var(--primary));"
+					>
+						{email ? email[0].toUpperCase() : 'U'}
+					</div>
+				</Button>
+			{/snippet}
+		</DropdownMenu.Trigger>
+		<DropdownMenu.Content align="end" class="max-w-64">
+			<DropdownMenu.Label class="break-all font-normal text-muted-foreground">{email}</DropdownMenu.Label>
+			<DropdownMenu.Separator />
+			<DropdownMenu.Item onclick={handleSignOut}>Sign out</DropdownMenu.Item>
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
 </header>
 
 <SettingsDialog bind:open={settingsOpen} />
