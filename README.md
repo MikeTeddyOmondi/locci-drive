@@ -14,6 +14,8 @@ Function, and a Locci Storage bucket.
   sets a JWT in an `HttpOnly; Secure; SameSite=Lax` cookie, and every file
   route requires it. Each user's objects live under `u/<userId>/` in the
   bucket, a prefix the API adds itself, so users only ever see their own files.
+  Five failed logins for one email lock it for 15 minutes (429 with
+  `Retry-After`).
 - **One origin**: the web app calls the API at `/api`, proxied by Vite in dev
   and by nginx in the image, so the session cookie is first-party.
 

@@ -27,6 +27,7 @@ import {
   startSession,
 } from "./auth";
 import { filePrefix, indexChange, objectUrl, userObjectKey, validKey, type DriveFile } from "./drive";
+import { current, recordFailure, retryAfter } from "./limit";
 
 // REQUIRED: the component build resolves this symbol against the WIT world.
 export { incomingHandler } from "@locci/functions/hono";
@@ -121,9 +122,22 @@ app.post("/auth/signup", async (c) => {
 
 app.post("/auth/login", async (c) => {
   const { email, password } = await credentials(c);
-  // shortcut: no rate limit on failed logins; add a KV counter per email/IP before real use.
-  const user = email && password ? await checkPassword(email, password) : null;
-  if (!user) return c.json({ error: "Wrong email or password" }, 401);
+  if (!email || !password) return c.json({ error: "Wrong email or password" }, 401);
+  // shortcut: counted per email only (the client IP is not trustworthy behind the proxy), so an attacker can lock an account out for one window.
+  const failKey = `fail:${email}`;
+  const now = Date.now();
+  const failures = current(await kv.get(failKey), now);
+  const wait = retryAfter(failures, now);
+  if (wait > 0) {
+    c.header("Retry-After", String(wait));
+    return c.json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min` }, 429);
+  }
+  const user = await checkPassword(email, password);
+  if (!user) {
+    await kv.set(failKey, JSON.stringify(recordFailure(failures, now)));
+    return c.json({ error: "Wrong email or password" }, 401);
+  }
+  if (failures) await forget(failKey);
   await startSession(c, user, jwtSecret());
   return c.json({ email: user.email });
 });
