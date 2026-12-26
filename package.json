@@ -1,0 +1,12 @@
+{
+  "name": "locci-drive",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "pnpm --filter api dev",
+    "build": "pnpm -r build",
+    "check": "pnpm -r check",
+    "deploy:api": "pnpm --filter api run deploy"
+  }
+}
