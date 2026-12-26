@@ -22,7 +22,7 @@ AWS_REGION = "us-east-1"
 AWS_ACCESS_KEY_ID = "${AWS_ACCESS_KEY_ID}"
 AWS_SECRET_ACCESS_KEY = "${AWS_SECRET_ACCESS_KEY}"
 TRIGGER_SECRET = "${TRIGGER_SECRET}"
-ALLOWED_ORIGINS = "http://localhost:5173"
+JWT_SECRET = "${JWT_SECRET}"
 
 [network]
 allowed_hosts = ["s3.locci.cloud"]

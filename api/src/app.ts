@@ -6,14 +6,27 @@
 // that). The file list is a KV index kept by a Locci Storage trigger, which
 // POSTs to /events/storage whenever an object is created or deleted, however
 // it was written.
+//
+// Users sign in with email and password; the session is a JWT in an HttpOnly
+// cookie. Each user's objects live under u/<userId>/ and the server adds that
+// prefix itself, so nobody can reach another user's files. The web app calls
+// this API through a same-origin proxy (/api), so the cookie is first-party.
 
 import { serve } from "@locci/functions/hono";
 import { config, env, kv } from "@locci/functions";
 import { verifyLocciSignature, type BucketEvent } from "@locci/storage/events";
 import { AwsClient } from "aws4fetch";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
-import { FILE_PREFIX, indexChange, objectUrl, validKey, type DriveFile } from "./drive";
+import {
+  type AuthEnv,
+  checkPassword,
+  createUser,
+  endSession,
+  normalizeEmail,
+  requireUser,
+  startSession,
+} from "./auth";
+import { filePrefix, indexChange, objectUrl, userObjectKey, validKey, type DriveFile } from "./drive";
 
 // REQUIRED: the component build resolves this symbol against the WIT world.
 export { incomingHandler } from "@locci/functions/hono";
@@ -31,6 +44,12 @@ function cfg(key: string, fallback = ""): string {
   }
   if (!v) v = env[key];
   return v || fallback;
+}
+
+function jwtSecret(): string {
+  const s = cfg("JWT_SECRET");
+  if (s.length < 32) throw new Error("JWT_SECRET must be set (32+ characters)");
+  return s;
 }
 
 function s3() {
@@ -64,10 +83,10 @@ async function forget(key: string) {
   if (await kv.get(key)) await kv.delete(key);
 }
 
-const app = new Hono();
+const app = new Hono<AuthEnv>();
 
-// The jco Hono adapter aborts on a body-less Response, and a CORS preflight is
-// one. Give every body-less reply an empty body (204/304 cannot carry one).
+// The jco Hono adapter aborts on a body-less Response. Give every body-less
+// reply an empty body (204/304 cannot carry one).
 app.use("*", async (c, next) => {
   await next();
   if (c.res.body === null) {
@@ -76,46 +95,72 @@ app.use("*", async (c, next) => {
   }
 });
 
-app.use(
-  "*",
-  cors({
-    origin: (origin) => {
-      const allowed = cfg("ALLOWED_ORIGINS", "http://localhost:5173")
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      return allowed.includes("*") || allowed.includes(origin) ? origin : null;
-    },
-    allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type"],
-    maxAge: 600,
-  }),
-);
-
 app.get("/", (c) => c.json({ name: "Locci Drive API", health: "/health" }));
 app.get("/health", (c) => c.json({ ok: true }));
 
+// ── Accounts ────────────────────────────────────────────────────────────────
+
+async function credentials(c: { req: { json: () => Promise<unknown> } }) {
+  const body = (await c.req.json().catch(() => ({}))) as { email?: unknown; password?: unknown };
+  const email = normalizeEmail(body.email);
+  const password = typeof body.password === "string" ? body.password : "";
+  return { email, password };
+}
+
+app.post("/auth/signup", async (c) => {
+  const { email, password } = await credentials(c);
+  if (!email) return c.json({ error: "Enter a valid email" }, 400);
+  if (password.length < 8 || password.length > 200) {
+    return c.json({ error: "Use a password of at least 8 characters" }, 400);
+  }
+  const user = await createUser(email, password);
+  if (!user) return c.json({ error: "That email already has an account" }, 409);
+  await startSession(c, user, jwtSecret());
+  return c.json({ email: user.email }, 201);
+});
+
+app.post("/auth/login", async (c) => {
+  const { email, password } = await credentials(c);
+  // shortcut: no rate limit on failed logins; add a KV counter per email/IP before real use.
+  const user = email && password ? await checkPassword(email, password) : null;
+  if (!user) return c.json({ error: "Wrong email or password" }, 401);
+  await startSession(c, user, jwtSecret());
+  return c.json({ email: user.email });
+});
+
+app.post("/auth/logout", (c) => {
+  endSession(c);
+  return c.json({ ok: true });
+});
+
+const signedIn = requireUser(jwtSecret);
+
+app.get("/auth/me", signedIn, (c) => c.json({ email: c.get("email") }));
+
+// ── Files (the signed-in user's only) ───────────────────────────────────────
+
 // GET /generate-presigned-url?filename=&contentType=
-app.get("/generate-presigned-url", async (c) => {
+app.get("/generate-presigned-url", signedIn, async (c) => {
   const filename = c.req.query("filename") ?? "";
   const contentType = c.req.query("contentType") || "application/octet-stream";
   if (!validKey(filename)) return c.json({ success: false, message: "Invalid filename" }, 400);
-  const url = await presign("PUT", filename, UPLOAD_TTL, contentType);
+  const url = await presign("PUT", userObjectKey(c.get("userId"), filename), UPLOAD_TTL, contentType);
   return c.json({ success: true, message: "Pre-signed URL generated!", data: { url, contentType } });
 });
 
-// GET /check-file-upload/:filename — 200 once the trigger has indexed it.
-app.get("/check-file-upload/:filename", async (c) => {
+// GET /check-file-upload/:filename (200 once the trigger has indexed it)
+app.get("/check-file-upload/:filename", signedIn, async (c) => {
   const filename = c.req.param("filename");
-  const found = await kv.get(FILE_PREFIX + filename);
+  const found = await kv.get(filePrefix(c.get("userId")) + filename);
   if (!found) return c.json({ success: false, message: `File '${filename}' not found!` }, 404);
   return c.json({ success: true, message: `Filename '${filename}' exists!`, data: { filename } });
 });
 
-// GET /get-files — { [bucket]: DriveFile[] }, newest first.
-app.get("/get-files", async (c) => {
-  // shortcut: one KV read per file, fine for a demo drive; keep a single index key past a few hundred files.
-  const keys = (await kv.list()).filter((k) => k.startsWith(FILE_PREFIX));
+// GET /get-files: { [bucket]: DriveFile[] }, newest first.
+app.get("/get-files", signedIn, async (c) => {
+  const prefix = filePrefix(c.get("userId"));
+  // shortcut: lists every KV key then reads each file; fine for a demo drive, keep one index key per user past a few hundred files.
+  const keys = (await kv.list()).filter((k) => k.startsWith(prefix));
   const files = (await Promise.all(keys.map((k) => kv.get(k))))
     .filter((v): v is string => !!v)
     .map((v) => JSON.parse(v) as DriveFile)
@@ -124,27 +169,28 @@ app.get("/get-files", async (c) => {
 });
 
 // GET /generate-download-url?object=
-app.get("/generate-download-url", async (c) => {
+app.get("/generate-download-url", signedIn, async (c) => {
   const object = c.req.query("object") ?? "";
   if (!validKey(object)) return c.json({ success: false, message: "Invalid object" }, 400);
-  return c.json({ url: await presign("GET", object, DOWNLOAD_TTL) });
+  return c.json({ url: await presign("GET", userObjectKey(c.get("userId"), object), DOWNLOAD_TTL) });
 });
 
-// DELETE /files/:filename — the trigger drops it from the index too; doing it
+// DELETE /files/:filename. The trigger drops it from the index too; doing it
 // here as well keeps the list right if the UI refreshes first.
-app.delete("/files/:filename", async (c) => {
+app.delete("/files/:filename", signedIn, async (c) => {
   const filename = c.req.param("filename");
   if (!validKey(filename)) return c.json({ success: false, message: "Invalid filename" }, 400);
   const { client, url } = s3();
-  const res = await client.fetch(url(filename), { method: "DELETE" });
+  const res = await client.fetch(url(userObjectKey(c.get("userId"), filename)), { method: "DELETE" });
   if (!res.ok && res.status !== 404) {
     return c.json({ success: false, message: `Storage answered ${res.status}` }, 502);
   }
-  await forget(FILE_PREFIX + filename);
+  await forget(filePrefix(c.get("userId")) + filename);
   return c.json({ success: true, data: { filename } });
 });
 
-// POST /events/storage — Locci Storage trigger deliveries.
+// ── Locci Storage trigger deliveries (signed, no session) ───────────────────
+
 app.post("/events/storage", async (c) => {
   const raw = await c.req.text();
   const ok = await verifyLocciSignature(cfg("TRIGGER_SECRET"), c.req.header("Locci-Signature"), raw);
@@ -159,7 +205,8 @@ app.notFound((c) => c.json({ error: "not found", path: c.req.path }, 404));
 
 app.onError((err, c) => {
   console.error(`${c.req.method} ${c.req.path}: ${err.message}`);
-  return c.json({ error: err.message }, 500);
+  return c.json({ error: "Something went wrong" }, 500);
 });
 
-serve(app);
+// serve() is typed for a plain Hono; the extra context variables do not matter to it.
+serve(app as unknown as Hono);

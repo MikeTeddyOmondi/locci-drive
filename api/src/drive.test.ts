@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BucketEvent } from "@locci/storage/events";
-import { indexChange, objectUrl, validKey } from "./drive.ts";
+import { indexChange, objectUrl, ownerOf, userObjectKey, validKey } from "./drive.ts";
+
+const U = "6f1c2a52-9d3e-4b7a-8f10-2c3d4e5f6a7b";
 
 const event = (type: BucketEvent["type"], object?: BucketEvent["object"]): BucketEvent => ({
   id: "evt_1",
@@ -30,18 +32,26 @@ test("objectUrl encodes each segment but keeps the slashes", () => {
   );
 });
 
-test("a created event indexes the file, a deleted one drops it, a ping does nothing", () => {
+test("ownerOf reads the user folder back, and refuses anything else", () => {
+  assert.deepEqual(ownerOf(userObjectKey(U, "docs/a.txt")), { userId: U, name: "docs/a.txt" });
+  for (const k of ["a.txt", `u/${U}/`, `u/not-a-uuid/a.txt`, `u/${U}/../x`]) {
+    assert.equal(ownerOf(k), null, k);
+  }
+});
+
+test("a created event indexes the file under its owner, a deleted one drops it, others do nothing", () => {
   assert.deepEqual(
-    indexChange(event("object.created", { key: "a.txt", size: 3, contentType: "text/plain" })),
+    indexChange(event("object.created", { key: `u/${U}/a.txt`, size: 3, contentType: "text/plain" })),
     {
       op: "set",
-      key: "file:a.txt",
+      key: `file:${U}:a.txt`,
       file: { name: "a.txt", size: 3, lastModified: "2026-12-27T10:00:00.000Z", contentType: "text/plain" },
     },
   );
-  assert.deepEqual(indexChange(event("object.deleted", { key: "a.txt" })), {
+  assert.deepEqual(indexChange(event("object.deleted", { key: `u/${U}/a.txt` })), {
     op: "delete",
-    key: "file:a.txt",
+    key: `file:${U}:a.txt`,
   });
   assert.equal(indexChange(event("test.ping")), null);
+  assert.equal(indexChange(event("object.created", { key: "outside.txt", size: 1 })), null);
 });

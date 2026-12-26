@@ -1,6 +1,6 @@
 # Deployed config. ${VAR} values are read from .locci-functions.env beside
 # this file. Secrets are not kept here: set them once with
-#   locci-functions env set AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... TRIGGER_SECRET=...
+#   locci-functions env set AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... TRIGGER_SECRET=... JWT_SECRET=...
 
 [project]
 name = "locci-drive"
@@ -23,7 +23,6 @@ backend = "locci-kv"
 S3_ENDPOINT = "https://s3.locci.cloud"
 S3_BUCKET = "${S3_BUCKET}"
 AWS_REGION = "us-east-1"
-ALLOWED_ORIGINS = "${ALLOWED_ORIGINS}"
 
 [network]
 allowed_hosts = ["s3.locci.cloud"]

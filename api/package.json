@@ -5,7 +5,7 @@
   "scripts": {
     "build": "locci-functions-build",
     "dev": "locci-functions dev -c locci-functions.dev.toml -p 3489",
-    "deploy": "locci-functions deploy",
+    "deploy": "locci-functions-build && locci-functions deploy",
     "check": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/*.test.ts"
   },

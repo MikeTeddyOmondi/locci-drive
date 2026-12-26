@@ -10,8 +10,17 @@ export interface DriveFile {
   contentType?: string;
 }
 
-/** KV keys for the file index all start with this. */
-export const FILE_PREFIX = "file:";
+/** KV prefix for one user's file index entries. */
+export const filePrefix = (userId: string) => `file:${userId}:`;
+
+/** Each user's objects live under their own folder in the bucket. */
+export const userObjectKey = (userId: string, name: string) => `u/${userId}/${name}`;
+
+/** The owner and drive name of a bucket object, or null outside the user folders. */
+export function ownerOf(objectKey: string): { userId: string; name: string } | null {
+  const m = /^u\/([0-9a-f-]{36})\/(.+)$/.exec(objectKey);
+  return m && validKey(m[2]) ? { userId: m[1], name: m[2] } : null;
+}
 
 /** An object key the drive accepts from the browser. */
 export function validKey(key: string): boolean {
@@ -38,16 +47,16 @@ export function objectUrl(endpoint: string, bucket: string, key: string): string
 export function indexChange(
   event: BucketEvent,
 ): { op: "set"; key: string; file: DriveFile } | { op: "delete"; key: string } | null {
-  const objectKey = event.object?.key;
-  if (!objectKey) return null;
-  const key = FILE_PREFIX + objectKey;
+  const owner = event.object?.key ? ownerOf(event.object.key) : null;
+  if (!owner) return null;
+  const key = filePrefix(owner.userId) + owner.name;
   if (event.type === "object.deleted") return { op: "delete", key };
   if (event.type !== "object.created") return null;
   return {
     op: "set",
     key,
     file: {
-      name: objectKey,
+      name: owner.name,
       size: event.object?.size ?? 0,
       lastModified: event.time,
       contentType: event.object?.contentType,
