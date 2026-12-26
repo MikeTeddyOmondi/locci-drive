@@ -1,8 +1,8 @@
 <script lang="ts">
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { generateDownloadUrl } from '$lib/api.js';
-	import type { FileObj } from '$lib/stores/files.js';
+	import { deleteFile, generateDownloadUrl } from '$lib/api.js';
+	import { filesStore, type FileObj } from '$lib/stores/files.js';
 
 	let { file }: { file: FileObj } = $props();
 
@@ -17,6 +17,16 @@
 			document.body.removeChild(a);
 		} catch (e) {
 			console.error('Download failed', e);
+		}
+	}
+
+	async function handleRemove() {
+		if (!confirm(`Remove ${file.name}?`)) return;
+		try {
+			await deleteFile(file.name);
+			filesStore.update((files) => files.filter((f) => f.name !== file.name));
+		} catch (e) {
+			console.error('Remove failed', e);
 		}
 	}
 </script>
@@ -67,7 +77,7 @@
 			Rename
 		</DropdownMenu.Item>
 		<DropdownMenu.Separator />
-		<DropdownMenu.Item class="text-destructive focus:text-destructive">
+		<DropdownMenu.Item class="text-destructive focus:text-destructive" onclick={handleRemove}>
 			<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2">
 				<polyline points="3 6 5 6 21 6"></polyline>
 				<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>

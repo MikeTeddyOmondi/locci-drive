@@ -1,0 +1,28 @@
+# Local dev: `pnpm dev` (port 3489, where the web app looks by default).
+# Every ${VAR} is read from .locci-functions.env (copy the .example).
+
+[project]
+name = "locci-drive"
+id = "proj_local"
+token = "local"
+api_url = "https://functions.locci.cloud"
+
+[[functions]]
+name = "locci-drive-api"
+wasm = "dist/component.wasm"
+route = "/..."
+world = "wasi:http/proxy@0.2.6"
+build = "pnpm run build"
+src = ["src"]
+
+[env]
+S3_ENDPOINT = "https://s3.locci.cloud"
+S3_BUCKET = "${S3_BUCKET}"
+AWS_REGION = "us-east-1"
+AWS_ACCESS_KEY_ID = "${AWS_ACCESS_KEY_ID}"
+AWS_SECRET_ACCESS_KEY = "${AWS_SECRET_ACCESS_KEY}"
+TRIGGER_SECRET = "${TRIGGER_SECRET}"
+JWT_SECRET = "${JWT_SECRET}"
+
+[network]
+allowed_hosts = ["s3.locci.cloud"]

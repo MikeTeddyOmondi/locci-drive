@@ -3,11 +3,13 @@
 .env.*
 !.env.example
 
+# Dependencies
+node_modules/
+
 # SvelteKit / Vite
-app/node_modules
-app/.svelte-kit
-app/build
-app/vite.config.ts.timestamp-*
+web/.svelte-kit
+web/build
+web/vite.config.ts.timestamp-*
 
 # OS
 .DS_Store

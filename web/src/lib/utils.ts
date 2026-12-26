@@ -4,6 +4,13 @@ import type { WithElementRef } from 'bits-ui';
 
 export { type WithElementRef };
 
+// Prop helpers the shadcn-svelte components import.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type WithoutChild<T> = T extends { child?: any } ? Omit<T, 'child'> : T;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, 'children'> : T;
+export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>;
+
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));
 }
@@ -15,9 +22,9 @@ export function formatFileSize(bytes: number): string {
 }
 
 export function formatDate(dateStr?: string): string {
-	if (!dateStr) return '—';
+	if (!dateStr) return '-';
 	const d = new Date(dateStr);
-	if (isNaN(d.getTime())) return '—';
+	if (isNaN(d.getTime())) return '-';
 	return d.toLocaleString('en-US', {
 		month: 'numeric',
 		day: 'numeric',

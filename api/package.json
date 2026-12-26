@@ -1,0 +1,21 @@
+{
+  "name": "api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "locci-functions-build",
+    "dev": "locci-functions dev -c locci-functions.dev.toml -p 3489",
+    "deploy": "locci-functions-build && locci-functions deploy",
+    "check": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types src/*.test.ts"
+  },
+  "dependencies": {
+    "@locci/functions": "0.1.3",
+    "@locci/storage": "0.8.0",
+    "aws4fetch": "1.0.20",
+    "hono": "4.7.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
