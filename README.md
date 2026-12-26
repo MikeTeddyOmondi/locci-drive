@@ -16,11 +16,12 @@ Function, and a Locci Storage bucket.
   bucket, a prefix the API adds itself, so users only ever see their own files.
   Five failed logins for one email lock it for 15 minutes (429 with
   `Retry-After`).
-- **One origin**: the web app calls the API at `/api`, proxied by Vite in dev
-  and by nginx in the image, so the session cookie is first-party.
+- **One origin**: the web app calls the API at `/api`, which its own Node
+  server (`web/src/hooks.server.ts`) forwards to the function named by
+  `API_URL`, so the session cookie is first-party.
 
 ```
-web/   SvelteKit app (static build)
+web/   SvelteKit app (adapter-node: serves the UI, proxies /api)
 api/   Hono app, built to WASM and deployed with locci-functions
 ```
 
@@ -67,6 +68,12 @@ locci-storage buckets triggers create <bucket-id> drive-index \
 The trigger prints its signing secret once: set it as `TRIGGER_SECRET`.
 
 ## Serve the web app
+
+On Locci Deployments: root directory `web`, render mode auto (it detects
+adapter-node and runs `node build`), and the env var
+`API_URL=https://functions.locci.cloud/invoke/<project-id>/locci-drive-api`.
+
+Or with Docker:
 
 ```sh
 docker build -t locci-drive-web .

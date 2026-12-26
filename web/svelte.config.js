@@ -1,4 +1,4 @@
-import adapter from '@sveltejs/adapter-static';
+import adapter from '@sveltejs/adapter-node';
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
@@ -6,9 +6,8 @@ const config = {
 		runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true)
 	},
 	kit: {
-		adapter: adapter({
-			fallback: '200.html' // SPA fallback for client-side routing
-		})
+		// A Node server rather than static files, so it can proxy /api (src/hooks.server.ts).
+		adapter: adapter()
 	}
 };
 
