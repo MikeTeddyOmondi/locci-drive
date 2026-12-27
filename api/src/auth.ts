@@ -74,6 +74,10 @@ export async function checkPassword(email: string, password: string): Promise<Us
   return sameHex(await derive(password, unhex(user.salt), user.iterations), user.hash) ? user : null;
 }
 
+export async function deleteUser(email: string) {
+  await kv.delete(userKey(email));
+}
+
 export async function startSession(c: Context, user: User, secret: string) {
   const exp = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   const token = await sign({ sub: user.id, email: user.email, exp }, secret, "HS256");
@@ -95,13 +99,20 @@ export function requireUser(secret: () => string): MiddlewareHandler<AuthEnv> {
   return async (c, next) => {
     const token = getCookie(c, COOKIE);
     if (!token) return c.json({ error: "sign in first" }, 401);
+    let claims;
     try {
-      const claims = await verify(token, secret(), "HS256");
-      c.set("userId", String(claims.sub));
-      c.set("email", String(claims.email));
+      claims = await verify(token, secret(), "HS256");
     } catch {
       return c.json({ error: "session expired, sign in again" }, 401);
     }
+    // A token outlives its account, so check the account is still there (and is the same one).
+    const raw = await kv.get(userKey(String(claims.email)));
+    if (!raw || (JSON.parse(raw) as User).id !== claims.sub) {
+      endSession(c);
+      return c.json({ error: "account no longer exists" }, 401);
+    }
+    c.set("userId", String(claims.sub));
+    c.set("email", String(claims.email));
     await next();
   };
 }

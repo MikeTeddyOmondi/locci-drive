@@ -16,17 +16,18 @@ import { serve } from "@locci/functions/hono";
 import { config, env, kv } from "@locci/functions";
 import { verifyLocciSignature, type BucketEvent } from "@locci/storage/events";
 import { AwsClient } from "aws4fetch";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
   type AuthEnv,
   checkPassword,
   createUser,
+  deleteUser,
   endSession,
   normalizeEmail,
   requireUser,
   startSession,
 } from "./auth";
-import { filePrefix, indexChange, objectUrl, userObjectKey, validKey, type DriveFile } from "./drive";
+import { filePrefix, indexChange, objectUrl, parseListObjects, userObjectKey, validKey, type DriveFile } from "./drive";
 import { current, recordFailure, retryAfter } from "./limit";
 
 // REQUIRED: the component build resolves this symbol against the WIT world.
@@ -120,24 +121,33 @@ app.post("/auth/signup", async (c) => {
   return c.json({ email: user.email }, 201);
 });
 
-app.post("/auth/login", async (c) => {
-  const { email, password } = await credentials(c);
-  if (!email || !password) return c.json({ error: "Wrong email or password" }, 401);
-  // shortcut: counted per email only (the client IP is not trustworthy behind the proxy), so an attacker can lock an account out for one window.
+/**
+ * Check a password with the failed-login lockout: the user, or the 401/429 to send.
+ * shortcut: counted per email only (the client IP is not trustworthy behind the proxy), so an attacker can lock an account out for one window.
+ */
+async function passwordCheck(c: Context, email: string, password: string) {
   const failKey = `fail:${email}`;
   const now = Date.now();
   const failures = current(await kv.get(failKey), now);
   const wait = retryAfter(failures, now);
   if (wait > 0) {
     c.header("Retry-After", String(wait));
-    return c.json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min` }, 429);
+    return { denied: c.json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min` }, 429) };
   }
   const user = await checkPassword(email, password);
   if (!user) {
     await kv.set(failKey, JSON.stringify(recordFailure(failures, now)));
-    return c.json({ error: "Wrong email or password" }, 401);
+    return { denied: c.json({ error: "Wrong email or password" }, 401) };
   }
   if (failures) await forget(failKey);
+  return { user };
+}
+
+app.post("/auth/login", async (c) => {
+  const { email, password } = await credentials(c);
+  if (!email || !password) return c.json({ error: "Wrong email or password" }, 401);
+  const { user, denied } = await passwordCheck(c, email, password);
+  if (!user) return denied;
   await startSession(c, user, jwtSecret());
   return c.json({ email: user.email });
 });
@@ -150,6 +160,45 @@ app.post("/auth/logout", (c) => {
 const signedIn = requireUser(jwtSecret);
 
 app.get("/auth/me", signedIn, (c) => c.json({ email: c.get("email") }));
+
+// DELETE /auth/account { password }: removes the account, every object under
+// its prefix, and its file index. Asks for the password again, so a session
+// alone cannot do it.
+app.delete("/auth/account", signedIn, async (c) => {
+  const email = c.get("email");
+  const userId = c.get("userId");
+  const { password } = await credentials(c);
+  if (!password) return c.json({ error: "Enter your password to delete your account" }, 400);
+  const { user, denied } = await passwordCheck(c, email, password);
+  if (!user) return denied;
+  if (user.id !== userId) return c.json({ error: "account no longer exists" }, 401);
+
+  // Objects first, from the bucket itself: the index can lag behind uploads.
+  const { client, url } = s3();
+  const prefix = userObjectKey(userId, "");
+  let token: string | null = null;
+  do {
+    const list = new URL(url(""));
+    list.searchParams.set("list-type", "2");
+    list.searchParams.set("prefix", prefix);
+    if (token) list.searchParams.set("continuation-token", token);
+    const res = await client.fetch(list.toString());
+    if (!res.ok) return c.json({ error: `Storage answered ${res.status} listing your files` }, 502);
+    const page = parseListObjects(await res.text());
+    for (const key of page.keys) {
+      const del = await client.fetch(url(key), { method: "DELETE" });
+      if (!del.ok && del.status !== 404) return c.json({ error: `Storage answered ${del.status} deleting ${key}` }, 502);
+    }
+    token = page.next;
+  } while (token);
+
+  const index = filePrefix(userId);
+  for (const k of (await kv.list()).filter((k) => k.startsWith(index))) await forget(k);
+  await deleteUser(email);
+  await forget(`fail:${email}`);
+  endSession(c);
+  return c.json({ ok: true });
+});
 
 // ── Files (the signed-in user's only) ───────────────────────────────────────
 

@@ -16,6 +16,8 @@ Function, and a Locci Storage bucket.
   bucket, a prefix the API adds itself, so users only ever see their own files.
   Five failed logins for one email lock it for 15 minutes (429 with
   `Retry-After`).
+  `DELETE /api/auth/account` with `{ "password": "..." }` removes the account,
+  every object under its prefix, and its file index.
 - **One origin**: the web app calls the API at `/api`, which its own Node
   server (`web/src/hooks.server.ts`) forwards to the function named by
   `API_URL`, so the session cookie is first-party.
@@ -83,7 +85,12 @@ docker run -p 5173:5173 \
 
 Serve it over HTTPS (the session cookie is `Secure`; browsers allow that on
 `localhost` only), and add its origin to the bucket's CORS origins
-(`locci-storage buckets cors`, which replaces the list) so browsers can upload.
+so browsers can upload. The command replaces the list, and takes it
+comma-separated as one argument:
+
+```sh
+locci-storage buckets cors <bucket-id> https://drive.example.com,http://localhost:5173
+```
 
 ## License
 
