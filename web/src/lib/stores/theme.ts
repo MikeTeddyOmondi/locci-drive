@@ -1,36 +1,41 @@
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
 
-export type Theme = 'default' | 'gruvbox-light' | 'gruvbox-dark';
+export type Theme = 'gruvbox-light' | 'gruvbox-dark' | 'classic';
 
+// app.html reads the same key before first paint, so a saved theme never flashes.
 const STORAGE_KEY = 'locci-drive-theme';
+const CLASSES: Record<Theme, string | null> = {
+	'gruvbox-light': null, // the :root palette
+	'gruvbox-dark': 'theme-gruvbox-dark',
+	classic: 'theme-classic'
+};
+
+function saved(): Theme {
+	const t = browser ? localStorage.getItem(STORAGE_KEY) : null;
+	return t === 'gruvbox-dark' || t === 'classic' ? t : 'gruvbox-light';
+}
+
+function apply(theme: Theme) {
+	const root = document.documentElement;
+	for (const c of Object.values(CLASSES)) if (c) root.classList.remove(c);
+	const c = CLASSES[theme];
+	if (c) root.classList.add(c);
+}
 
 function createThemeStore() {
-	const initial: Theme = browser
-		? ((localStorage.getItem(STORAGE_KEY) as Theme) ?? 'default')
-		: 'default';
-
-	const { subscribe, set } = writable<Theme>(initial);
-
+	const { subscribe, set } = writable<Theme>(saved());
 	return {
 		subscribe,
 		set(theme: Theme) {
 			if (browser) {
 				localStorage.setItem(STORAGE_KEY, theme);
-				document.body.classList.remove('theme-gruvbox-light', 'theme-gruvbox-dark');
-				if (theme === 'gruvbox-light') document.body.classList.add('theme-gruvbox-light');
-				if (theme === 'gruvbox-dark') document.body.classList.add('theme-gruvbox-dark');
+				apply(theme);
 			}
 			set(theme);
 		},
 		init() {
-			if (browser) {
-				const saved = (localStorage.getItem(STORAGE_KEY) as Theme) ?? 'default';
-				document.body.classList.remove('theme-gruvbox-light', 'theme-gruvbox-dark');
-				if (saved === 'gruvbox-light') document.body.classList.add('theme-gruvbox-light');
-				if (saved === 'gruvbox-dark') document.body.classList.add('theme-gruvbox-dark');
-				set(saved);
-			}
+			if (browser) apply(saved());
 		}
 	};
 }

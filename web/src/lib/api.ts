@@ -57,18 +57,30 @@ export async function generatePresignedUrl(
 	return data.data.url;
 }
 
-export async function uploadFileToPresignedUrl(url: string, file: File): Promise<void> {
-	// The type is part of the signature, so it must match what was presigned.
+/** PUT a file to a presigned URL; XHR rather than fetch, because fetch cannot report upload progress. */
+export async function uploadFileToPresignedUrl(
+	url: string,
+	file: File,
+	onProgress?: (fraction: number) => void
+): Promise<void> {
 	const put = () =>
-		fetch(url, {
-			method: 'PUT',
-			body: file,
-			headers: { 'Content-Type': file.type || 'application/octet-stream' }
+		new Promise<number>((resolve, reject) => {
+			const xhr = new XMLHttpRequest();
+			xhr.open('PUT', url);
+			// The type is part of the signature, so it must match what was presigned.
+			xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+			xhr.upload.onprogress = (e) => {
+				if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+			};
+			xhr.onload = () => resolve(xhr.status);
+			xhr.onerror = () => reject(new Error('Upload failed'));
+			xhr.send(file);
 		});
-	let res = await put();
+	let status = await put();
 	// A bucket key's first write can get a one-off 503 from storage; retry once.
-	if (res.status === 503) res = await put();
-	if (!res.ok) throw new Error('Upload failed');
+	if (status === 503) status = await put();
+	if (status < 200 || status >= 300) throw new Error('Upload failed');
+	onProgress?.(1);
 }
 
 export async function checkFileUpload(filename: string): Promise<boolean> {
