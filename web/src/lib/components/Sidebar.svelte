@@ -2,29 +2,41 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { Progress } from '$lib/components/ui/progress/index.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import FileUp from '@lucide/svelte/icons/file-up';
+	import FolderUp from '@lucide/svelte/icons/folder-up';
+	import FolderPlus from '@lucide/svelte/icons/folder-plus';
+	import FilePlus from '@lucide/svelte/icons/file-plus';
+	import HardDrive from '@lucide/svelte/icons/hard-drive';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import Users from '@lucide/svelte/icons/users';
+	import Clock from '@lucide/svelte/icons/clock';
+	import Star from '@lucide/svelte/icons/star';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { formatFileSize } from '$lib/utils.js';
 
 	interface Props {
 		open: boolean;
 		usedBytes: number;
 		onFileUpload: (files: File[]) => void;
+		onClose: () => void;
 	}
 
-	let { open, usedBytes, onFileUpload }: Props = $props();
+	let { open, usedBytes, onFileUpload, onClose }: Props = $props();
 
 	const TOTAL_BYTES = 5 * 1024 * 1024 * 1024; // 5GB
 	let fileInputRef = $state<HTMLInputElement | null>(null);
 
 	const usedPercent = $derived(Math.min((usedBytes / TOTAL_BYTES) * 100, 100));
-	const usedDisplay = $derived(formatFileSize(usedBytes));
 
+	// Only My Drive exists; the rest are placeholders for the demo.
 	const navLinks = [
-		{ icon: '🖥️', label: 'My Drive', active: true },
-		{ icon: '💻', label: 'Computers', active: false },
-		{ icon: '👥', label: 'Shared with me', active: false },
-		{ icon: '🕐', label: 'Recent', active: false },
-		{ icon: '⭐', label: 'Starred', active: false },
-		{ icon: '🗑️', label: 'Trash', active: false }
+		{ icon: HardDrive, label: 'My Drive', active: true },
+		{ icon: Monitor, label: 'Computers', active: false },
+		{ icon: Users, label: 'Shared with me', active: false },
+		{ icon: Clock, label: 'Recent', active: false },
+		{ icon: Star, label: 'Starred', active: false },
+		{ icon: Trash2, label: 'Trash', active: false }
 	];
 
 	function handleFileInputChange(e: Event) {
@@ -35,128 +47,70 @@
 	}
 </script>
 
-<!-- Mobile overlay backdrop -->
+<!-- Phone: the open sidebar floats over the page; tap outside to close. -->
 {#if open}
-	<div
-		class="fixed inset-0 z-30 bg-black/40 md:hidden"
-		role="button"
-		tabindex="-1"
-		aria-label="Close sidebar"
-		onclick={() => {}}
-		onkeydown={() => {}}
-	></div>
+	<button class="fixed inset-0 top-14 z-30 bg-black/40 md:hidden" aria-label="Close menu" onclick={onClose}></button>
 {/if}
 
 <aside
-	class="fixed left-0 top-14 bottom-0 z-30 flex flex-col border-r transition-all duration-200 overflow-hidden"
-	style="
-		background: hsl(var(--sidebar-bg, var(--background)));
-		border-color: hsl(var(--border));
-		width: {open ? '16rem' : '4rem'};
-		transform: {open ? 'translateX(0)' : ''};
-	"
+	class="fixed bottom-0 left-0 top-14 z-30 flex flex-col overflow-hidden border-r bg-sidebar transition-all duration-200
+		{open ? 'w-64 translate-x-0' : 'w-64 -translate-x-full md:w-16 md:translate-x-0'}"
 >
-	<!-- Hidden file input for upload -->
-	<input
-		bind:this={fileInputRef}
-		type="file"
-		multiple
-		class="hidden"
-		onchange={handleFileInputChange}
-	/>
+	<input bind:this={fileInputRef} type="file" multiple class="hidden" onchange={handleFileInputChange} />
 
-	<!-- New button -->
-	<div class="p-2 pt-3">
+	<!-- New -->
+	<div class="px-3 pb-2 pt-3">
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}
 					<Button
-						variant="outline"
-						class="w-full shadow-sm {open ? 'justify-start gap-2' : 'justify-center px-0'}"
+						size={open ? 'lg' : 'icon-lg'}
+						class="shadow-sm {open ? 'w-full justify-start' : 'mx-auto flex'}"
+						aria-label="New"
 						{...props}
 					>
-						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-							<circle cx="12" cy="12" r="10"></circle>
-							<line x1="12" y1="8" x2="12" y2="16"></line>
-							<line x1="8" y1="12" x2="16" y2="12"></line>
-						</svg>
-						{#if open}
-							<span>New</span>
-						{/if}
+						<Plus class="size-4" />
+						{#if open}New{/if}
 					</Button>
 				{/snippet}
 			</DropdownMenu.Trigger>
-			<DropdownMenu.Content>
+			<DropdownMenu.Content class="w-(--bits-dropdown-menu-anchor-width) min-w-52" align="start">
 				<DropdownMenu.Item onclick={() => fileInputRef?.click()}>
-					<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2">
-						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-						<polyline points="17 8 12 3 7 8"></polyline>
-						<line x1="12" y1="3" x2="12" y2="15"></line>
-					</svg>
-					File upload
+					<FileUp class="mr-2 size-4" /> File upload
 				</DropdownMenu.Item>
-				<DropdownMenu.Item>
-					<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2">
-						<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-						<polyline points="17 8 12 3 7 8"></polyline>
-					</svg>
-					Folder upload
+				<DropdownMenu.Item disabled>
+					<FolderUp class="mr-2 size-4" /> Folder upload
 				</DropdownMenu.Item>
 				<DropdownMenu.Separator />
-				<DropdownMenu.Item>
-					<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2">
-						<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-					</svg>
-					New folder
+				<DropdownMenu.Item disabled>
+					<FolderPlus class="mr-2 size-4" /> New folder
 				</DropdownMenu.Item>
-				<DropdownMenu.Item>
-					<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-2">
-						<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-						<polyline points="14 2 14 8 20 8"></polyline>
-					</svg>
-					New document
+				<DropdownMenu.Item disabled>
+					<FilePlus class="mr-2 size-4" /> New document
 				</DropdownMenu.Item>
 			</DropdownMenu.Content>
 		</DropdownMenu.Root>
 	</div>
 
-	<!-- Nav Links -->
-	<nav class="flex-1 overflow-y-auto py-2 px-2">
-		{#each navLinks as link}
+	<nav class="flex-1 overflow-y-auto px-3 py-1">
+		{#each navLinks as link (link.label)}
 			<button
-				class="flex w-full items-center text-sm transition-colors mb-0.5
-					{open ? 'gap-3 rounded-lg px-2 py-2' : 'justify-center rounded-lg py-1.5'}"
-				class:font-medium={link.active}
-				style="
-					background: {open && link.active ? 'hsl(var(--primary) / 0.1)' : 'transparent'};
-					color: {link.active ? 'hsl(var(--primary))' : 'hsl(var(--foreground))'};
-				"
-				onmouseenter={(e) => { if (!link.active) (e.currentTarget as HTMLElement).style.background = 'hsl(var(--muted))'; }}
-				onmouseleave={(e) => { (e.currentTarget as HTMLElement).style.background = (open && link.active) ? 'hsl(var(--primary) / 0.1)' : 'transparent'; }}
+				class="mb-0.5 flex h-9 w-full items-center gap-3 rounded-full text-sm transition-colors
+					{open ? 'px-4' : 'justify-center px-0'}
+					{link.active ? 'bg-primary/15 font-semibold text-primary' : 'text-foreground hover:bg-sidebar-hover'}"
+				title={open ? undefined : link.label}
+				aria-current={link.active ? 'page' : undefined}
 			>
-				{#if open}
-					<span class="text-base shrink-0">{link.icon}</span>
-					<span class="truncate">{link.label}</span>
-				{:else}
-					<span
-						class="flex items-center justify-center w-9 h-9 rounded-lg text-base transition-colors"
-						style="background: {link.active ? 'hsl(var(--primary) / 0.15)' : 'hsl(var(--muted))'}"
-					>{link.icon}</span>
-				{/if}
+				<link.icon class="size-[18px] shrink-0" />
+				{#if open}<span class="truncate">{link.label}</span>{/if}
 			</button>
 		{/each}
 	</nav>
 
-	<!-- Storage info (only when expanded) -->
 	{#if open}
-		<div class="p-4 border-t" style="border-color: hsl(var(--border));">
-			<p class="text-xs text-muted-foreground mb-2">
-				{usedDisplay} of 5GB used
-			</p>
-			<Progress value={usedPercent} class="h-1.5" />
-			<p class="text-xs text-muted-foreground mt-2">
-				{(5 - usedBytes / (1024 * 1024 * 1024)).toFixed(2)} GB free
-			</p>
+		<div class="border-t p-4">
+			<Progress value={usedPercent} class="h-1.5 bg-border" />
+			<p class="mt-2 text-xs text-muted-foreground">{formatFileSize(usedBytes)} of 5 GB used</p>
 		</div>
 	{/if}
 </aside>

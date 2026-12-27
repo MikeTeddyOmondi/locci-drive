@@ -21,11 +21,69 @@
   --color-border:               hsl(var(--border));
   --color-input:                hsl(var(--input));
   --color-ring:                 hsl(var(--ring));
-  --radius: 0.5rem;
+  --color-success:              hsl(var(--success));
+  --color-info:                 hsl(var(--info));
+  --color-sidebar:              hsl(var(--sidebar-bg));
+  --color-sidebar-hover:        hsl(var(--sidebar-hover));
+  --radius: 0.75rem;
 }
 
-/* Default theme (white/blue) */
+/* Gruvbox light: the default (https://github.com/morhetz/gruvbox palette). */
 :root {
+  --background: 53 74% 91%;            /* bg0_h #f9f5d7 */
+  --foreground: 20 5% 22%;             /* fg1   #3c3836 */
+  --card: 48 87% 88%;                  /* bg0   #fbf1c7 */
+  --card-foreground: 20 5% 22%;
+  --popover: 53 74% 91%;
+  --popover-foreground: 20 5% 22%;
+  --primary: 19 97% 35%;               /* orange #af3a03 */
+  --primary-foreground: 53 74% 91%;
+  --secondary: 43 59% 81%;             /* bg1   #ebdbb2 */
+  --secondary-foreground: 20 5% 22%;
+  --muted: 46 67% 84%;                 /* bg0_s #f2e5bc */
+  --muted-foreground: 28 11% 44%;      /* fg4   #7c6f64 */
+  --accent: 43 59% 81%;
+  --accent-foreground: 20 5% 22%;
+  --destructive: 358 100% 31%;         /* red   #9d0006 */
+  --destructive-foreground: 53 74% 91%;
+  --success: 142 58% 32%;              /* a true green: gruvbox's olive reads as yellow */
+  --info: 190 89% 25%;                 /* blue  #076678 */
+  --border: 40 38% 73%;                /* bg2   #d5c4a1 */
+  --input: 40 38% 73%;
+  --ring: 19 97% 35%;
+  --sidebar-bg: 46 67% 84%;            /* bg0_s */
+  --sidebar-hover: 43 59% 81%;
+}
+
+/* Gruvbox dark */
+.theme-gruvbox-dark {
+  --background: 0 0% 16%;              /* bg    #282828 */
+  --foreground: 43 59% 81%;            /* fg    #ebdbb2 */
+  --card: 20 3% 19%;                   /* bg0_s #32302f */
+  --card-foreground: 43 59% 81%;
+  --popover: 20 3% 19%;
+  --popover-foreground: 43 59% 81%;
+  --primary: 27 99% 55%;               /* orange #fe8019 */
+  --primary-foreground: 195 6% 12%;
+  --secondary: 20 5% 22%;              /* bg1   #3c3836 */
+  --secondary-foreground: 43 59% 81%;
+  --muted: 20 5% 22%;
+  --muted-foreground: 35 17% 59%;      /* fg4   #a89984 */
+  --accent: 20 5% 22%;
+  --accent-foreground: 43 59% 81%;
+  --destructive: 6 96% 59%;            /* red   #fb4934 */
+  --destructive-foreground: 195 6% 12%;
+  --success: 142 45% 48%;
+  --info: 157 16% 58%;                 /* blue  #83a598 */
+  --border: 22 7% 29%;                 /* bg2   #504945 */
+  --input: 22 7% 29%;
+  --ring: 27 99% 55%;
+  --sidebar-bg: 195 6% 12%;            /* bg0_h #1d2021 */
+  --sidebar-hover: 20 5% 22%;
+}
+
+/* Classic: the original white and blue */
+.theme-classic {
   --background: 0 0% 100%;
   --foreground: 222.2 84% 4.9%;
   --card: 0 0% 100%;
@@ -42,6 +100,8 @@
   --accent-foreground: 222.2 47.4% 11.2%;
   --destructive: 0 84.2% 60.2%;
   --destructive-foreground: 210 40% 98%;
+  --success: 142 71% 35%;
+  --info: 221.2 83.2% 53.3%;
   --border: 214.3 31.8% 91.4%;
   --input: 214.3 31.8% 91.4%;
   --ring: 221.2 83.2% 53.3%;
@@ -49,54 +109,8 @@
   --sidebar-hover: 210 40% 93%;
 }
 
-/* Gruvbox Light theme */
-.theme-gruvbox-light {
-  --background: 43 65% 92%;
-  --foreground: 0 0% 15%;
-  --card: 43 55% 88%;
-  --card-foreground: 0 0% 15%;
-  --popover: 43 55% 88%;
-  --popover-foreground: 0 0% 15%;
-  --primary: 35 80% 40%;
-  --primary-foreground: 43 65% 95%;
-  --secondary: 43 45% 82%;
-  --secondary-foreground: 0 0% 15%;
-  --muted: 43 45% 85%;
-  --muted-foreground: 0 0% 40%;
-  --accent: 43 45% 82%;
-  --accent-foreground: 0 0% 15%;
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 43 65% 95%;
-  --border: 43 30% 78%;
-  --input: 43 30% 78%;
-  --ring: 35 80% 40%;
-  --sidebar-bg: 43 50% 85%;
-  --sidebar-hover: 43 40% 78%;
-}
-
-/* Gruvbox Dark theme */
-.theme-gruvbox-dark {
-  --background: 0 0% 12%;
-  --foreground: 43 65% 88%;
-  --card: 0 0% 16%;
-  --card-foreground: 43 65% 88%;
-  --popover: 0 0% 16%;
-  --popover-foreground: 43 65% 88%;
-  --primary: 35 80% 55%;
-  --primary-foreground: 0 0% 12%;
-  --secondary: 0 0% 20%;
-  --secondary-foreground: 43 65% 88%;
-  --muted: 0 0% 20%;
-  --muted-foreground: 43 30% 60%;
-  --accent: 0 0% 20%;
-  --accent-foreground: 43 65% 88%;
-  --destructive: 0 72% 51%;
-  --destructive-foreground: 43 65% 88%;
-  --border: 0 0% 25%;
-  --input: 0 0% 25%;
-  --ring: 35 80% 55%;
-  --sidebar-bg: 0 0% 14%;
-  --sidebar-hover: 0 0% 20%;
+@layer base {
+  *, ::before, ::after { border-color: hsl(var(--border)); }
 }
 
 button, [role="button"] {
@@ -106,5 +120,6 @@ button, [role="button"] {
 body {
   background-color: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }

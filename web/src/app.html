@@ -4,6 +4,13 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<script>
+			// Apply a saved theme before first paint (see src/lib/stores/theme.ts).
+			try {
+				var t = localStorage.getItem('locci-drive-theme');
+				if (t === 'gruvbox-dark' || t === 'classic') document.documentElement.classList.add('theme-' + t);
+			} catch (e) {}
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
