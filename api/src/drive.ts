@@ -63,3 +63,15 @@ export function indexChange(
     },
   };
 }
+
+const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+/** Keys and the continuation token from an S3 ListObjectsV2 response. */
+export function parseListObjects(xml: string): { keys: string[]; next: string | null } {
+  const unescape = (s: string) => s.replace(/&(amp|lt|gt|quot|apos);/g, (_, e: string) => XML_ENTITIES[e]);
+  const keys = [...xml.matchAll(/<Key>([^<]*)<\/Key>/g)].map((m) => unescape(m[1]));
+  const next = /<IsTruncated>true<\/IsTruncated>/.test(xml)
+    ? (xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/)?.[1] ?? null)
+    : null;
+  return { keys, next: next && unescape(next) };
+}
